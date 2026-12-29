@@ -368,7 +368,7 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("verify-set").set_defaults(fn=cmd_verify)
     r = sub.add_parser("retrieval"); r.add_argument("--k", type=int, nargs="+", default=[1, 3, 5, 10]); r.set_defaults(fn=cmd_retrieval)
-    a = sub.add_parser("answers"); a.add_argument("--k", type=int, default=10); a.add_argument("--limit", type=int)
+    a = sub.add_parser("answers"); a.add_argument("--k", type=int, default=20); a.add_argument("--limit", type=int)
     a.add_argument("--no-judge", action="store_true"); a.set_defaults(fn=cmd_answers)
     u = sub.add_parser("audit"); u.add_argument("--n", type=int, default=25); u.add_argument("--seed", type=int, default=0); u.set_defaults(fn=cmd_audit)
     r.add_argument("--output", type=Path, default=BASE / "data" / "eval_retrieval.json")

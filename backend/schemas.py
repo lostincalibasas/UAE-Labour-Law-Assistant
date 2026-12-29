@@ -6,13 +6,17 @@ from evidence_citations import FALLBACK
 from rag_errors import RAGError
 
 
+# Matches retrieve_hybrid.DEFAULT_TOP_K without importing the pipeline here.
+DEFAULT_TOP_K = 20
+
+
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
 class AskRequest(StrictModel):
     question: str = Field(min_length=1, max_length=4000)
-    top_k: int = Field(default=10, ge=1, le=50)
+    top_k: int = Field(default=DEFAULT_TOP_K, ge=1, le=50)
 
     @field_validator("question")
     @classmethod

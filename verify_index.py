@@ -45,11 +45,12 @@ def worker(root, kind):
         report["before"] = index_fingerprint(client)
     if kind == "working":
         import retrieve_bge
-        # Generation and evaluation import this same BGE function; its path is
+        import retrieve_hybrid
+        # Generation and evaluation import this same retriever; its index path is
         # resolved at call time, not captured from the original module constant.
         import generate_answer
         import evaluate
-        assert generate_answer.retrieve_chunks is retrieve_bge.retrieve_chunks
+        assert generate_answer.retrieve_chunks is retrieve_hybrid.retrieve_chunks
         started = time.perf_counter()
         try:
             chunks = evaluate.retrieve_chunks(QUESTION, top_k=5)
