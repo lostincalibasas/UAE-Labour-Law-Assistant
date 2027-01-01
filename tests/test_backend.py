@@ -47,7 +47,7 @@ class EndpointTests(unittest.TestCase):
         result = self.http.post("/api/v1/ask", json={"question": "A question"})
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json(), success())
-        self.generate.assert_called_once_with("A question", top_k=10)
+        self.generate.assert_called_once_with("A question", top_k=20)
         self.assertEqual(AskResponse.model_validate(result.json()).claim_support, "not_evaluated")
 
     def test_explicit_top_k_preserved(self):
@@ -283,7 +283,7 @@ class FrontendTests(unittest.TestCase):
             self.assertEqual(backend_client.ask_backend("test"), success())
         self.assertEqual(len(requests), 1)
         self.assertEqual(str(requests[0].url), "http://localhost:9000/api/v1/ask")
-        self.assertEqual(json.loads(requests[0].content), {"question": "test", "top_k": 10})
+        self.assertEqual(json.loads(requests[0].content), {"question": "test", "top_k": 20})
 
     def test_backend_connection_timeout_and_malformed_responses(self):
         for error, code in [(httpx.ConnectError(SECRET), "backend_connection"),

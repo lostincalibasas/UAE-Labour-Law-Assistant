@@ -80,8 +80,9 @@ def make_report(run):
         outcome = classify(row)
         if outcome not in {'not_generated', 'automated_pass', 'legitimate_abstention'}:
             reasons.append(outcome)
-        if row.get('retrieval', {}).get('10', {}).get('hit') == 0:
-            reasons.append('expected_article_missing_at_10')
+        answer_k = run['config'].get('answer_k', 10)  # Passages the generator saw.
+        if row.get('retrieval', {}).get(str(answer_k), {}).get('hit') == 0:
+            reasons.append(f'expected_article_missing_at_{answer_k}')
         if reasons:
             review.append({'id': row['id'], 'reasons': reasons})
     return {

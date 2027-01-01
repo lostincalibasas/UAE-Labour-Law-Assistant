@@ -58,6 +58,12 @@ class GenerationTests(unittest.TestCase):
         self.assertIsNone(result['error'])
         self.client.__exit__.assert_called_once()
 
+    def test_request_uses_supported_model_with_thinking_off(self):
+        generation.generate_answer('test')
+        request = self.client.chat.completions.create.call_args.kwargs
+        self.assertEqual(request['model'], 'deepseek-flash')
+        self.assertEqual(request['extra_body'], {'thinking': {'type': 'disabled'}})
+
     def test_no_evidence_and_bad_citations_are_not_service_failures(self):
         self.retrieve.return_value = []
         result = generation.generate_answer('test')
