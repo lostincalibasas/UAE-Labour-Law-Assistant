@@ -33,6 +33,8 @@ ERRORS = {
     "retrieval_unavailable": ("The document index could not be read. Check its availability and file permissions, then try again.", True),
     "retrieval_invalid": ("The document index returned unusable passages. Check the index and its source metadata.", False),
     "embedding_unavailable": ("The BGE embedding model could not be loaded or used. Check the model files and environment, then try again.", True),
+    "reranker_configuration": ("Check the reranker settings: RAG_RERANKER must be off, bge or minilm, and RAG_RERANK_TOP_N a whole number from 1 to 20.", False),
+    "reranker_unavailable": ("The reranker model could not be loaded or used. Run download_reranker.py while online, or set RAG_RERANKER=off, then try again.", False),
     "dependency_unavailable": ("A required Python dependency is unavailable. Check the virtual environment and requirements.txt.", False),
     "invalid_input": ("Enter a non-empty question and use a positive integer for top_k.", False),
     "internal_error": ("The request could not be completed. Please try again; contact the app maintainer if this continues.", True),

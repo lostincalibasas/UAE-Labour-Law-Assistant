@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from retrieve_hybrid import DEFAULT_TOP_K, retrieve_chunks
+import retrieve_rerank
 from evidence_citations import FALLBACK, build_evidence, resolve_answer
 from rag_errors import RAGError, operational_failure
 
@@ -101,6 +102,24 @@ Rules you must follow:
 """
 
 
+def select_chunks(query, top_k):
+    """Hybrid passages, or the reranked best of them when RAG_RERANKER is set."""
+    settings = retrieve_rerank.load_settings()
+    if settings is None:
+        return retrieve_chunks(query, top_k=top_k)
+    return retrieve_rerank.retrieve_chunks(query, top_k, settings)
+
+
+def build_messages(query, evidence):
+    user_message = json.dumps(
+        {"evidence": evidence, "question": query}, ensure_ascii=False, indent=2,
+    )
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user_message},
+    ]
+
+
 def generate_answer(query, top_k=DEFAULT_TOP_K, *, evidence=None, before_request=None):
     """
     Retrieve relevant legal chunks (BGE plus keyword matches) and generate
@@ -112,7 +131,7 @@ def generate_answer(query, top_k=DEFAULT_TOP_K, *, evidence=None, before_request
         return operational_failure(RAGError("invalid_input", "generation"))
     try:
         if evidence is None:
-            evidence = build_evidence(retrieve_chunks(query, top_k=top_k))
+            evidence = build_evidence(select_chunks(query, top_k))
     except RAGError as exc:
         return operational_failure(exc)
     except Exception:
@@ -123,19 +142,14 @@ def generate_answer(query, top_k=DEFAULT_TOP_K, *, evidence=None, before_request
         return resolve_answer("", evidence)
 
     try:
-        user_message = json.dumps(
-            {"evidence": evidence, "question": query}, ensure_ascii=False, indent=2,
-        )
+        messages = build_messages(query, evidence)
         with get_api_client() as client:
             if before_request is not None:
                 before_request()
             response = client.chat.completions.create(
                 model=MODEL,
                 max_tokens=1000,
-                messages=[
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": user_message}
-                ]
+                messages=messages,
             )
         return resolve_answer(completed_answer(response), evidence)
     except Exception as exc:
