@@ -8,7 +8,7 @@ The application retrieves relevant passages from a small collection of UAE labou
 
 - Article-aware PDF processing and chunking, preserving document/article metadata.
 - Local semantic search with **ChromaDB** and **`BAAI/bge-base-en-v1.5`**.
-- Grounded answer generation through **DeepSeek (`deepseek-chat`)**.
+- Grounded answer generation through **DeepSeek (`deepseek-flash`, thinking off)**.
 - Query-local evidence IDs with citations resolved from retrieved passage metadata.
 - A **Streamlit** interface displaying responses, verified references, and supporting excerpts.
 - A fixed **20-question evaluation set** and a three-model embedding benchmark.
@@ -336,7 +336,7 @@ Every generation response now includes a top-level `status` and `error`:
 
 Operational failures return `answer: ""`, empty `sources`/`citations`, `citation_validation.status: "not_evaluated"`, and an `error` object with `code`, `message`, and `retryable`. `retryable` is advisory; no automatic retry occurs. Existing `answer`/`sources` callers still receive those keys, but should check `status` to distinguish outages from legal abstention. Evaluations record operational errors separately and do not give them fallback credit or send them to the semantic answer judge.
 
-Set `DEEPSEEK_API_KEY` in the project `.env` file or environment. Blank keys, common placeholders, whitespace, and non-printable/non-ASCII values are rejected locally; authentication and permissions are checked by DeepSeek. The API endpoint and model remain `https://api.deepseek.com` and `deepseek-chat`. Each request uses a **30-second SDK timeout** and **zero SDK retries**. This is an HTTP operation timeout, not an overall deadline covering model loading and retrieval. API clients are closed after each request.
+Set `DEEPSEEK_API_KEY` in the project `.env` file or environment. Blank keys, common placeholders, whitespace, and non-printable/non-ASCII values are rejected locally; authentication and permissions are checked by DeepSeek. The API endpoint and model are `https://api.deepseek.com` and `deepseek-flash`, with thinking mode switched off in every request. Each request uses a **30-second SDK timeout** and **zero SDK retries**. This is an HTTP operation timeout, not an overall deadline covering model loading and retrieval. API clients are closed after each request.
 
 Only a single assistant response with `finish_reason: "stop"` and nonempty text can reach evidence validation. Empty/malformed responses, tool calls, refusals, unknown finish reasons, and answers cut off by the token limit are withheld as operational failures. A truncated answer containing valid evidence IDs is still rejected.
 

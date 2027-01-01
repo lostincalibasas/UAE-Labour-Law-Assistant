@@ -82,10 +82,11 @@ Question: {query}
 
 Answer the question using only the context above, and cite the source document(s) you used."""
 
-    MODEL = "deepseek-chat"
+    MODEL = "deepseek-flash"
     response = client.chat.completions.create(
         model=MODEL,
         max_tokens=1000,
+        extra_body={"thinking": {"type": "disabled"}},
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_message}
