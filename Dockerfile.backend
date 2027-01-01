@@ -19,7 +19,7 @@ RUN python -m pip install --no-cache-dir -r /tmp/backend-requirements.txt \
 
 COPY backend/__init__.py backend/main.py backend/routes.py backend/schemas.py backend/service.py backend/container.py ./backend/
 COPY deployment/__init__.py deployment/snapshot.py ./deployment/
-COPY generate_answer.py retrieve_bge.py evidence_citations.py rag_errors.py index_paths.py index_isolation.py index_integrity.py artifact_io.py ./
+COPY generate_answer.py retrieve_bge.py retrieve_hybrid.py evidence_citations.py rag_errors.py index_paths.py index_isolation.py index_integrity.py artifact_io.py ./
 RUN mkdir -p /home/rag/.cache/huggingface /runtime \
     && chown -R rag:rag /home/rag /runtime
 USER 10001:10001

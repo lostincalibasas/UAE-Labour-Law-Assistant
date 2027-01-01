@@ -1,5 +1,6 @@
 """Offline container contracts and isolation tests; optional Docker smoke is separate."""
 
+import ast
 import copy
 import json
 import os
@@ -318,6 +319,25 @@ class DockerConfigTests(unittest.TestCase):
                 if requirement.name == "torch":
                     expected += "+cpu"
                 self.assertEqual(str(requirement.specifier), "==" + expected)
+
+    def test_images_contain_every_local_module_they_import(self):
+        allowed = {line[1:] for line in (ROOT / ".dockerignore").read_text().splitlines() if line.startswith("!")}
+        for role in ("backend", "frontend"):
+            copied = {name for line in (ROOT / f"Dockerfile.{role}").read_text().splitlines()
+                      if line.startswith("COPY ") for name in line.split()[1:-1]}
+            self.assertLessEqual(copied, allowed, role)
+            for name in (n for n in copied if n.endswith(".py")):
+                for node in ast.walk(ast.parse((ROOT / name).read_text(encoding="utf-8"))):
+                    if isinstance(node, ast.Import):
+                        modules = [alias.name for alias in node.names]
+                    elif isinstance(node, ast.ImportFrom) and node.module:
+                        modules = [node.module] + [f"{node.module}.{alias.name}" for alias in node.names]
+                    else:
+                        continue
+                    for module in modules:
+                        path = module.replace(".", "/") + ".py"
+                        if (ROOT / path).is_file():
+                            self.assertIn(path, copied, f"{role} image: {name} imports {module}")
 
     def test_dockerignore_allowlist_excludes_secrets_indexes_and_outputs(self):
         lines = [line for line in (ROOT / ".dockerignore").read_text().splitlines()

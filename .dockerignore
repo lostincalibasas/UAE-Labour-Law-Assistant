@@ -22,6 +22,7 @@ deployment/requirements/**
 !backend_client.py
 !generate_answer.py
 !retrieve_bge.py
+!retrieve_hybrid.py
 !evidence_citations.py
 !rag_errors.py
 !index_paths.py
