@@ -4,10 +4,29 @@ Compose runs two services. Streamlit calls `http://backend:8000` over the privat
 Compose network. Only the backend has ML dependencies, an isolated index, a model
 cache and DeepSeek configuration. Host ports bind only to `127.0.0.1`.
 
-**Validation status:** host snapshot export and offline tests have run. Docker is
-not installed in the development execution environment, so image builds, Linux
-mount enforcement, container startup and browser rendering have not been executed.
-The optional smoke test below sends no Ask request and needs no real API key.
+**Status:** built and tested on one Windows 11 computer with Docker Desktop. This is
+a local development setup and is **not ready for production**: it has no
+authentication, HTTPS or load testing.
+
+## What was tested
+
+Tested on 1 January 2027 with Docker Engine 29.9.3, Linux containers on amd64:
+
+- Both images build, and `pip check` passes in each.
+- Neither image contains a `.env` file, a project API key, index data or model weights.
+- The container smoke test passes: startup, health checks and frontend-to-backend
+  connection.
+- Liveness, readiness and the Streamlit health check return HTTP 200.
+- The read-only export passes the startup checks on Linux, including the comparison
+  of its contents with the manifest.
+- With the model cached and offline mode on, a search inside the backend container
+  returns 20 passages from the 252 in the index. This check did not call DeepSeek.
+- One question asked in the browser returned a correct answer and citation.
+- After `docker compose down` and `docker compose up -d`, both services become
+  healthy again and the cached model still loads offline.
+
+Not tested: other computers or operating systems, ARM images, several users at once,
+long running periods, or answer quality beyond that one question.
 
 ## Prerequisites
 
@@ -29,7 +48,7 @@ platform markers. The backend selects `torch==2.14.1+cpu` from the
 [official CPU wheel index](https://download.pytorch.org/whl/cpu/torch/), keeping the
 existing PyTorch release without CUDA packages. The frontend includes no PyTorch,
 Chroma, Sentence Transformers or DeepSeek SDK. Both image builds run `pip check`.
-Linux wheel resolution remains pending an actual build. The OpenMP system package
+All pinned Linux packages installed in the tested build. The OpenMP system package
 comes from Debian; these pins do not promise byte-identical rebuilds forever.
 
 ## Prepare the isolated export
@@ -63,9 +82,10 @@ the runtime logical fingerprint to the manifest. The BGE model and generation
 client remain lazy; only the disposable database undergoes startup inspection.
 
 Chroma can modify the disposable runtime bytes, not the export or original.
-Runtime storage is tmpfs with a 1 GiB limit. The export is rechecked on graceful
-shutdown, logged as `snapshot_unchanged: true`. Forced termination cannot produce
-a shutdown report but still grants no write access to the export.
+Runtime storage is tmpfs with a 1 GiB limit. **Known issue:** the backend should
+recheck the export on shutdown and log `snapshot_unchanged: true`, but in testing it
+exited with code 143 before that check ran. The read-only mount still prevents
+writes, and the export was verified unchanged from Windows afterwards.
 
 Do not edit exports on the host while containers use them. Hashes detect accidental
 changes; the manifest is not a signature against a malicious host rewriting both
@@ -180,7 +200,7 @@ tests. It does not independently establish live generation or browser rendering.
 | Cache permissions | Use the fresh named volume owned by UID 10001; do not replace it with a root-owned/host cache without checking access. |
 | Runtime out of space | Review the tmpfs limit and Docker memory; deliberately increase it for a larger verified corpus. |
 | Port conflict | Stop the prior local service; do not expose ports on all host interfaces as a workaround. |
-| Pinned Linux package cannot resolve | Retain pins and review the specific package failure. Linux builds remain unverified; do not silently upgrade Chroma or change the protected index. |
+| Pinned Linux package cannot resolve | Retain pins and review the specific package failure. The pins installed in the tested build; do not silently upgrade Chroma or change the protected index. |
 
 Local Python uses `python -m backend` and Windows source locks for the server's
 lifetime. Docker uses a previously sealed export, Linux read-only mount and

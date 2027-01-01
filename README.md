@@ -297,9 +297,13 @@ docker compose up --build
 
 Streamlit is available at `http://127.0.0.1:8501`, Swagger at
 `http://127.0.0.1:8000/docs`. Startup and health checks send no DeepSeek requests;
-submitting questions may incur API charges. Docker is unavailable in this execution
-environment: host isolation and offline tests passed, but container builds and
-execution remain unverified. An opt-in, no-paid-API container smoke test is provided.
+submitting questions may incur API charges.
+
+The containers have been built and tested on Windows with Docker Desktop: image
+builds, health checks, a restart, an offline search and one live question. The
+[deployment guide](deployment/README.md#what-was-tested) lists each check. This is a
+local development setup, not a production deployment. An opt-in container smoke test
+that makes no paid API calls is provided.
 
 ## Evaluation commands
 
