@@ -31,7 +31,7 @@ def retrieve_chunks(query, top_k=TOP_K):
     # Output checks and --help must not initialize the model or live database.
     from index_isolation import require_isolated_index
     require_isolated_index()
-    from retrieve_bge import retrieve_chunks as retrieve
+    from retrieve_hybrid import retrieve_chunks as retrieve
     return retrieve(query, top_k=top_k)
 
 

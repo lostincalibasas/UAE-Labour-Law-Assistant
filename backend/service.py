@@ -2,7 +2,7 @@
 
 import importlib.util
 from threading import Lock
-from backend.schemas import AskResponse, ReadyResponse
+from backend.schemas import DEFAULT_TOP_K, AskResponse, ReadyResponse
 from index_isolation import require_isolated_index
 from index_paths import disjoint, resolve_index_path
 from rag_errors import RAGError, operational_failure
@@ -20,7 +20,7 @@ def isolated_path():
     return path
 
 
-def ask(question, top_k=10):
+def ask(question, top_k=DEFAULT_TOP_K):
     try:
         with _pipeline_lock:
             isolated_path()

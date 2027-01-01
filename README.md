@@ -8,7 +8,7 @@ The application retrieves relevant passages from a small collection of UAE labou
 
 - Article-aware PDF processing and chunking, preserving document/article metadata.
 - Local semantic search with **ChromaDB** and **`BAAI/bge-base-en-v1.5`**.
-- Grounded answer generation through **DeepSeek (`deepseek-chat`)**.
+- Grounded answer generation through **DeepSeek (`deepseek-flash`, thinking off)**.
 - Query-local evidence IDs with citations resolved from retrieved passage metadata.
 - A **Streamlit** interface displaying responses, verified references, and supporting excerpts.
 - A fixed **20-question evaluation set** and a three-model embedding benchmark.
@@ -26,7 +26,7 @@ flowchart TD
     Q[Streamlit user question] --> API[FastAPI POST /api/v1/ask]
     API --> G[BGE query embedding]
     G --> F
-    F --> H[Top-K retrieved passages and metadata]
+    F --> H[10 best semantic passages + up to 10 BM25 keyword passages]
     H --> I[Grounded DeepSeek answer generation]
     API --> I
     I --> R[API response with evidence citations]
@@ -81,6 +81,19 @@ Represent this sentence for searching relevant passages:
 ```
 
 These are results from a **small project-specific benchmark**, not evidence of general or production-level reliability. Raw embedding distances are not comparable across differently configured indexes.
+
+## Keyword-supplemented retrieval
+
+The app uses `retrieve_hybrid.py`: the 10 best BGE passages, then up to 10 BM25 keyword matches not already listed, then the remaining passages in BGE order. `top_k` (default **20**) takes the first N of that order, so `top_k=10` returns exactly the earlier BGE-only results. Keyword passages never displace semantic ones, and no law-regime filter is applied. The index does not need rebuilding.
+
+Expected-article retrieval through the production code (hit = any expected article; recall = mean share found):
+
+| Question set | BGE only, 10 passages | With keyword passages, 20 |
+| --- | ---: | ---: |
+| 74-question set (72 scorable) | 68/72, recall 93.1% | **72/72, recall 100%** |
+| Phase 4.2 challenge set (16 scorable) | 13/16, recall 78.1% | **16/16, recall 100%** |
+
+BGE alone at 20 passages reached 71/72 and 14/16. The recovered 74-question misses are Q027, Q041, Q068 and Q072. **These are development questions with unreviewed answer keys, not held-out validation**, and the method was chosen by comparing options on them. The model now receives about twice as much evidence text; the effect on generated answers has not been measured with live DeepSeek calls. Phase 4.x reports below describe the earlier BGE-only retriever, which `retrieve_bge.py` still provides unchanged.
 
 ## End-to-end evaluation
 
@@ -233,11 +246,11 @@ through the existing safe error catalog. Swagger UI is at
 `http://127.0.0.1:8000/docs`; submitting an Ask request there invokes DeepSeek.
 
 Request fields are `question` (strict nonblank string, at most 4,000 characters)
-and optional `top_k` (strict integer 1–50, default 10). Extra fields are rejected;
+and optional `top_k` (strict integer 1–50, default 20). Extra fields are rejected;
 callers cannot supply evidence or override citation validation.
 
 ```json
-{"question":"How much notice must an employee give when resigning?","top_k":10}
+{"question":"How much notice must an employee give when resigning?","top_k":20}
 ```
 
 The response uses exactly the structure in **Evidence-bound citation responses**
@@ -251,7 +264,7 @@ Modules: `backend/main.py` creates the ASGI app; `routes.py` defines endpoints;
 pipeline. `backend_client.py` is the frontend's HTTP adapter. Calls are serialized
 inside this single-process prototype to protect lazy retriever initialization;
 health endpoints stay independent. Experimental regime selection remains disabled.
-There is no authentication, public deployment, Docker, reranking or hybrid search
+There is no authentication, public deployment, Docker, or reranking
 in this phase. Keep this development server on loopback.
 
 ### Offline backend and regression tests
@@ -277,7 +290,7 @@ All evaluation outputs use exclusive creation. Choose a new output filename for 
 
 Each retrieved passage receives a query-local ID (`E1`, `E2`, ...). DeepSeek receives JSON evidence with its ID, source document, article (or null), filename, and passage text. It is instructed to cite IDs immediately after factual legal claims. The resolver accepts only IDs from that query and derives citation metadata and excerpts directly from retrieval.
 
-`generate_answer(query, top_k=10)` still returns `answer` and a deduplicated `sources` list of document/article labels. It also returns:
+`generate_answer(query, top_k=20)` still returns `answer` and a deduplicated `sources` list of document/article labels. It also returns:
 
 ```json
 {
@@ -323,7 +336,7 @@ Every generation response now includes a top-level `status` and `error`:
 
 Operational failures return `answer: ""`, empty `sources`/`citations`, `citation_validation.status: "not_evaluated"`, and an `error` object with `code`, `message`, and `retryable`. `retryable` is advisory; no automatic retry occurs. Existing `answer`/`sources` callers still receive those keys, but should check `status` to distinguish outages from legal abstention. Evaluations record operational errors separately and do not give them fallback credit or send them to the semantic answer judge.
 
-Set `DEEPSEEK_API_KEY` in the project `.env` file or environment. Blank keys, common placeholders, whitespace, and non-printable/non-ASCII values are rejected locally; authentication and permissions are checked by DeepSeek. The API endpoint and model remain `https://api.deepseek.com` and `deepseek-chat`. Each request uses a **30-second SDK timeout** and **zero SDK retries**. This is an HTTP operation timeout, not an overall deadline covering model loading and retrieval. API clients are closed after each request.
+Set `DEEPSEEK_API_KEY` in the project `.env` file or environment. Blank keys, common placeholders, whitespace, and non-printable/non-ASCII values are rejected locally; authentication and permissions are checked by DeepSeek. The API endpoint and model are `https://api.deepseek.com` and `deepseek-flash`, with thinking mode switched off in every request. Each request uses a **30-second SDK timeout** and **zero SDK retries**. This is an HTTP operation timeout, not an overall deadline covering model loading and retrieval. API clients are closed after each request.
 
 Only a single assistant response with `finish_reason: "stop"` and nonempty text can reach evidence validation. Empty/malformed responses, tool calls, refusals, unknown finish reasons, and answers cut off by the token limit are withheld as operational failures. A truncated answer containing valid evidence IDs is still rejected.
 
@@ -384,7 +397,7 @@ python -B eval_answers.py audit --input runs/answers-NEW.json --output runs/audi
 
 The runner reuses Phase 3.5 Windows snapshot locks, complete byte verification, fresh worker processes, and the shared Chroma path guard. It holds source locks through evaluation, checks all collections' logical contents before/after and after reopen, and compares source hashes. Cache-only BGE query encoding is allowed; document embeddings are never rebuilt. Temporary workspaces are retained, including exclusive per-question checkpoints, source baseline, config, machine report and Markdown report. Failed workers retain completed checkpoints but do not produce a successful run. Close other index users before starting; lock conflicts fail closed.
 
-Each question is retrieved exactly once. Captured evidence (IDs, exact text, document/article/filename) is reused for retrieval scoring, generation, citation validation and judging, with mutation checks. `--answer-k` defaults to 10. `--k` sets retrieval scoring cutoffs. With `--diagnostics`, the four misses use one deeper query (up to 252 passages), while generation still sees only `--answer-k`; diagnostic ranks are observational and may depend on query depth. Production retrieval and embeddings are unchanged.
+Each question is retrieved exactly once. Captured evidence (IDs, exact text, document/article/filename) is reused for retrieval scoring, generation, citation validation and judging, with mutation checks. `--answer-k` defaults to 20, matching production. `--k` sets retrieval scoring cutoffs. With `--diagnostics`, the four misses use one deeper query (up to 252 passages), while generation still sees only `--answer-k`; diagnostic ranks are observational and may depend on query depth. Production retrieval and embeddings are unchanged.
 
 Results record dataset/chunk/code hashes, logical and physical snapshot fingerprints, cached embedding revision when available, library versions, generation/judge prompts and configuration, evidence hashes, timings, and API attempt counts. Provider default generation temperature is explicitly recorded, not assumed deterministic. Results contain corpus excerpts for audit; console diagnostics do not print questions, passages or credentials.
 
@@ -392,7 +405,7 @@ The strict judge requires all fact and forbidden IDs exactly once, enumerated cl
 
 Reports provide explicit numerators and denominators, article-level retrieval metrics, correctness, fact coverage, claim faithfulness, citation semantic precision and coverage, wrong-law rates, abstention outcomes, and operational/evaluation failures. Missing judgments produce **N/A**, not a passing result or 0% accuracy. Retrieval misses are signals; a judge's evidence-sufficiency assessment supports attribution to retrieval/evidence versus generation. Exact fallback, citation rejection, unnecessary abstention and operational failure are separate outcomes. Review candidate IDs point to full captured evidence and claims in the saved run. Manual audits preserve automated judgments and save separate human verdicts; legacy judgments remain inspectable but are not used in Phase 4 metrics.
 
-Compatibility: production `generate_answer(query, top_k=10)` is unchanged for existing callers; keyword-only `evidence` and `before_request` enable controlled evaluation. New expanded CLI output is a versioned object with `config`, `fingerprints`, `rows`, `requests`, and `isolation`, replacing the historical list/dictionary layouts. Old outputs are never migrated or overwritten. `--limit` is replaced by explicit IDs in the controlled CLI; audit accepts both old lists and Phase 4 runs.
+Compatibility: production `generate_answer(query, top_k=20)` keeps its signature for existing callers; keyword-only `evidence` and `before_request` enable controlled evaluation. New expanded CLI output is a versioned object with `config`, `fingerprints`, `rows`, `requests`, and `isolation`, replacing the historical list/dictionary layouts. Old outputs are never migrated or overwritten. `--limit` is replaced by explicit IDs in the controlled CLI; audit accepts both old lists and Phase 4 runs.
 
 ```powershell
 python -B -m unittest discover -s tests -v
@@ -483,7 +496,8 @@ Q041/Q068 remain separate answer-key concerns; do not show their labeled review 
 ├── check_chunks.py                # Corpus/chunk coverage checks
 ├── build_vector_store.py          # Original MiniLM vector index
 ├── retrieve.py                    # Original retriever
-├── retrieve_bge.py                # Selected BGE retriever
+├── retrieve_bge.py                # BGE semantic retriever
+├── retrieve_hybrid.py             # Production retriever: BGE + BM25 keyword passages
 ├── generate_answer.py             # DeepSeek grounded generation
 ├── compare_embedding_models.py    # MiniLM / MPNet / BGE benchmark
 ├── evaluate.py                    # Retrieval and generation evaluation
@@ -499,7 +513,7 @@ Additional backup/experimental scripts may be present from earlier development i
 - **Manually verify legal answers** and cited clauses against primary documents.
 - **Test generalization** on more questions, paraphrases, and adversarial/out-of-scope prompts.
 - **Calibrate abstention/relevance handling** for BGE cosine distances; do not reuse a MiniLM distance threshold blindly.
-- **Experiment with hybrid retrieval** (BM25 + vector search, fused using Reciprocal Rank Fusion) and benchmark it against the BGE-only baseline.
+- **Measure answer quality live** with the 20-passage hybrid evidence, against the earlier 10-question pilot.
 - **Consolidate configuration and setup** so a fresh clone can build the selected index through a single documented command.
 
 ## Disclaimer

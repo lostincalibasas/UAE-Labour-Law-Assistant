@@ -3,11 +3,11 @@
 import os
 from urllib.parse import urlsplit
 import httpx
-from backend.schemas import AskRequest, AskResponse
+from backend.schemas import DEFAULT_TOP_K, AskRequest, AskResponse
 from rag_errors import RAGError, operational_failure
 
 
-def ask_backend(question, top_k=10):
+def ask_backend(question, top_k=DEFAULT_TOP_K):
     try:
         payload = AskRequest(question=question, top_k=top_k).model_dump()
     except Exception:

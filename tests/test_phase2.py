@@ -147,7 +147,7 @@ class IntegrationTests(unittest.TestCase):
         retriever = Mock(return_value=chunks)
         dependencies = {'openai': NS(OpenAI=Mock(return_value=client)),
                         'dotenv': NS(load_dotenv=Mock()),
-                        'retrieve_bge': NS(retrieve_chunks=retriever)}
+                        'retrieve_hybrid': NS(retrieve_chunks=retriever, DEFAULT_TOP_K=20)}
         spec = importlib.util.spec_from_file_location('_phase2_generator', ROOT / 'generate_answer.py')
         module = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, dependencies):

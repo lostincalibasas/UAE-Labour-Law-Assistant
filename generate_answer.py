@@ -2,12 +2,14 @@ import os
 import json
 from pathlib import Path
 
-from retrieve_bge import retrieve_chunks
+from retrieve_hybrid import DEFAULT_TOP_K, retrieve_chunks
 from evidence_citations import FALLBACK, build_evidence, resolve_answer
 from rag_errors import RAGError, operational_failure
 
 
-MODEL = "deepseek-chat"
+MODEL = "deepseek-flash"
+# DeepSeek turns thinking on by default; its tokens would count against max_tokens.
+EXTRA_BODY = {"thinking": {"type": "disabled"}}
 API_TIMEOUT_SECONDS = 30.0
 
 
@@ -101,9 +103,9 @@ Rules you must follow:
 """
 
 
-def generate_answer(query, top_k=10, *, evidence=None, before_request=None):
+def generate_answer(query, top_k=DEFAULT_TOP_K, *, evidence=None, before_request=None):
     """
-    Retrieve relevant legal chunks using BGE and generate
+    Retrieve relevant legal chunks (BGE plus keyword matches) and generate
     an answer with DeepSeek using only the retrieved context.
     """
 
@@ -132,6 +134,7 @@ def generate_answer(query, top_k=10, *, evidence=None, before_request=None):
             response = client.chat.completions.create(
                 model=MODEL,
                 max_tokens=1000,
+                extra_body=EXTRA_BODY,
                 messages=[
                     {"role": "system", "content": SYSTEM_PROMPT},
                     {"role": "user", "content": user_message}

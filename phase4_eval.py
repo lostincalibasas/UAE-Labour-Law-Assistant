@@ -45,10 +45,10 @@ def select_questions(questions, ids):
 
 
 def fingerprint_files():
-    from generate_answer import SYSTEM_PROMPT, MODEL, API_TIMEOUT_SECONDS
+    from generate_answer import SYSTEM_PROMPT, MODEL, EXTRA_BODY, API_TIMEOUT_SECONDS
     from eval_judge import JUDGE_PROMPT
     from retrieve_bge import MODEL_NAME, QUERY_PREFIX
-    files = ['data/eval_set.json', 'data/chunks.json', 'generate_answer.py', 'retrieve_bge.py',
+    files = ['data/eval_set.json', 'data/chunks.json', 'generate_answer.py', 'retrieve_bge.py', 'retrieve_hybrid.py',
              'evidence_citations.py', 'eval_answers.py', 'eval_judge.py', 'phase4_eval.py', 'eval_report.py']
     versions = {}
     for package in ('chromadb', 'sentence-transformers', 'transformers', 'torch', 'openai'):
@@ -67,7 +67,7 @@ def fingerprint_files():
     return {'files_sha256': {name: hashlib.sha256((BASE / name).read_bytes()).hexdigest() for name in files},
             'embedding': {'model': MODEL_NAME, 'cached_revision': model_revision, 'query_prefix': QUERY_PREFIX,
                           'normalize_embeddings': True, 'distance': 'cosine'},
-            'generation': {'model': MODEL, 'max_tokens': 1000, 'temperature': 'provider_default',
+            'generation': {'model': MODEL, 'extra_body': EXTRA_BODY, 'max_tokens': 1000, 'temperature': 'provider_default',
                            'timeout_seconds': API_TIMEOUT_SECONDS, 'max_retries': 0},
             'judge': {'model': os.environ.get('JUDGE_MODEL'), 'temperature': 0, 'timeout_seconds': 30, 'max_retries': 0},
             'generation_prompt_sha256': digest(SYSTEM_PROMPT), 'judge_prompt_sha256': digest(JUDGE_PROMPT),
@@ -186,6 +186,7 @@ def worker(root):
         raise RuntimeError('Index path mismatch')
     opened = install_chroma_guard(target)
     import retrieve_bge
+    import retrieve_hybrid
     import eval_answers as evaluation
     collection = retrieve_bge.get_collection()
     before = index_fingerprint(retrieve_bge.client)
@@ -201,7 +202,7 @@ def worker(root):
         sorted((digest(c['text']), c['source_document'], c['article']) for c in stored) ==
         sorted((digest(c['text']), c['source_document'], c['article']) for c in json.loads(evaluation.CHUNKS.read_text(encoding='utf-8'))))
     try:
-        result = evaluate_questions(questions, config, retrieve_bge.retrieve_chunks,
+        result = evaluate_questions(questions, config, retrieve_hybrid.retrieve_chunks,
                                     evaluation.generate_answer, evaluation.judge_answer,
                                     checkpoint=lambda row: write_new_json(root / 'cases' / (row['id'] + '.json'), row), stored=stored)
         after = index_fingerprint(retrieve_bge.client)
@@ -275,7 +276,7 @@ def main(argv=None):
     p.add_argument('mode', choices=['retrieval', 'answers', 'report'])
     p.add_argument('--ids', nargs='+', help='Explicit IDs in execution order, or all')
     p.add_argument('--k', nargs='+', type=int, default=[1, 3, 5, 10])
-    p.add_argument('--answer-k', type=int, default=10)
+    p.add_argument('--answer-k', type=int, default=20)
     p.add_argument('--generation-budget', type=int, default=0)
     p.add_argument('--judge-budget', type=int, default=0)
     p.add_argument('--no-judge', action='store_true')
