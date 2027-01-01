@@ -113,6 +113,10 @@ flowchart TD
 
 Always check current official sources or ask a qualified professional.
 
+## Sources
+
+The three law PDFs were downloaded from the [UAE Ministry of Human Resources and Emiratisation website](https://www.mohre.gov.ae/en/laws-and-regulations/laws.aspx) (mohre.gov.ae). They are English translations, and at least one says it isn't an official translation. For real decisions, use the current official sources. This project isn't affiliated with or endorsed by the ministry.
+
 ## More documentation
 
 - [Local setup without Docker, and the HTTP API](docs/setup.md)
