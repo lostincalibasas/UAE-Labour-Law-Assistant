@@ -8,7 +8,7 @@ os.environ["STREAMLIT_WATCHER_TYPE"] = "poll"
 st.set_page_config(page_title="UAE Labor Law Compliance Assistant", page_icon="⚖️")
 
 st.title("UAE Labor Law Compliance Assistant")
-st.caption("A RAG system grounded in public UAE labor law documents. Built as a portfolio recreation of a production compliance RAG system.")
+st.caption("A portfolio project that answers questions from public UAE labour law documents. Not legal advice.")
 
 def display_result(result):
     if result.get("status") == "operational_error":
