@@ -1,0 +1,69 @@
+name: uae-labour-rag
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    platform: linux/amd64
+    init: true
+    restart: "on-failure:3"
+    stop_grace_period: 60s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:?Set DEEPSEEK_API_KEY in the host environment or .env}"
+      HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-1}"
+    volumes:
+      - type: bind
+        source: "${RAG_DOCKER_SNAPSHOT:?Prepare a sealed isolated snapshot and set RAG_DOCKER_SNAPSHOT}"
+        target: /snapshot
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: model-cache
+        target: /home/rag/.cache/huggingface
+    tmpfs:
+      - /runtime:rw,noexec,nosuid,size=1073741824,uid=10001,gid=10001,mode=0700
+      - /tmp:rw,nosuid,size=268435456,mode=1777
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5).close()"]
+      interval: 15s
+      timeout: 8s
+      retries: 3
+      start_period: 60s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    platform: linux/amd64
+    init: true
+    restart: "on-failure:3"
+    stop_grace_period: 20s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "127.0.0.1:8501:8501"
+    environment:
+      RAG_API_BASE_URL: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+    tmpfs:
+      - /tmp:rw,nosuid,size=268435456,mode=1777
+      - /home/rag:rw,nosuid,size=16777216,uid=10001,gid=10001,mode=0700
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=5).close()"]
+      interval: 15s
+      timeout: 8s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  model-cache:

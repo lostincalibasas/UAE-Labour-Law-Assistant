@@ -264,8 +264,9 @@ Modules: `backend/main.py` creates the ASGI app; `routes.py` defines endpoints;
 pipeline. `backend_client.py` is the frontend's HTTP adapter. Calls are serialized
 inside this single-process prototype to protect lazy retriever initialization;
 health endpoints stay independent. Experimental regime selection remains disabled.
-There is no authentication, public deployment, Docker, or reranking
-in this phase. Keep this development server on loopback.
+There is no authentication, public deployment or reranking in this adapter. Keep
+this development server on loopback. Optional Docker execution is documented below;
+it uses a separate Linux startup guard.
 
 ### Offline backend and regression tests
 
@@ -279,6 +280,30 @@ Tests use mocked generation, in-process HTTP transports and temporary index
 fixtures. They cover Streamlit → HTTP → FastAPI → pipeline integration without
 paid API calls or opening the protected original index. Readiness intentionally
 cannot prove live generation works; a live smoke test is a separate approved step.
+
+## Docker Compose (Phase 7)
+
+FastAPI and Streamlit now have separate Dockerfiles and a two-service
+`compose.yaml`. Docker requires a prepared isolated export; the protected original
+index is never mounted. Follow the [deployment guide](deployment/README.md) for
+Docker Desktop setup, environment variables, safe export preparation, model caching,
+startup, logs, shutdown and troubleshooting.
+
+After preparing the snapshot and model cache as documented:
+
+```powershell
+docker compose up --build
+```
+
+Streamlit is available at `http://127.0.0.1:8501`, Swagger at
+`http://127.0.0.1:8000/docs`. Startup and health checks send no DeepSeek requests;
+submitting questions may incur API charges.
+
+The containers have been built and tested on Windows with Docker Desktop: image
+builds, health checks, a restart, an offline search and one live question. The
+[deployment guide](deployment/README.md#what-was-tested) lists each check. This is a
+local development setup, not a production deployment. An opt-in container smoke test
+that makes no paid API calls is provided.
 
 ## Evaluation commands
 

@@ -8,6 +8,7 @@ __pycache__/
 # Secrets
 .env
 .env.*
+!.env.example
 variables.env
 *.env
 .streamlit/secrets.toml
@@ -22,6 +23,7 @@ evaluation_results.json
 embedding_comparison_results.json
 runs/
 data/benchmarks/
+.docker-data/
 
 # System and IDE
 .vscode/
